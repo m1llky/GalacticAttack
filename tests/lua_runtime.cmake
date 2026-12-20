@@ -39,7 +39,7 @@ function init()
 end
 function update(dt)
     assert(dt == 1/60)
-    for _, key in ipairs({'A', 'D', 'Left', 'Right', 'Space', 'Esc'}) do
+    for _, key in ipairs({'A', 'D', 'Left', 'Right', 'Space', 'Esc', 'Enter'}) do
         assert(key_down(key) == false)
     end
     step(dt)

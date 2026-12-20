@@ -29,6 +29,7 @@ local types = {
 
 local formation_time
 local wave_delay
+local escape_held, enter_held
 local function difficulty()
     return 1 + math.min(wave - 1, 10) * 0.1
 end
@@ -55,6 +56,8 @@ local function start_wave()
 end
 
 function init()
+    state = "playing"
+    escape_held, enter_held = false, false
     player.hp = 100
     player.flash = 0
     player.x = (left + right) / 2
@@ -146,6 +149,24 @@ local function resolve_hits()
 end
 
 function update(dt)
+    local escape, enter = key_down("Esc"), key_down("Enter")
+    local pause_pressed = escape and not escape_held
+    local restart_pressed = enter and not enter_held
+    escape_held, enter_held = escape, enter
+
+    if state == "game_over" then
+        if restart_pressed then
+            init()
+            escape_held, enter_held = escape, enter
+        end
+        return
+    end
+    if pause_pressed then
+        state = state == "paused" and "playing" or "paused"
+        return
+    end
+    if state == "paused" then return end
+
     player.flash = math.max(0, player.flash - dt)
     for _, enemy in ipairs(enemies) do
         enemy.flash = math.max(0, (enemy.flash or 0) - dt)
@@ -172,6 +193,10 @@ function update(dt)
         player.cooldown = fire_steps
     end
     resolve_hits()
+    if player.hp == 0 then
+        state = "game_over"
+        return
+    end
     if #enemies == 0 and player.hp > 0 then
         wave_delay = wave_delay + 1
         if wave_delay >= 120 then
@@ -225,35 +250,48 @@ end
 function draw()
     draw_text("GALACTIC ATTACK", 36, 24, 0x67E8F9)
     draw_text("ORBITAL DEFENSE", 540, 24, 0xD7F4FF)
-    draw_text("SYSTEM ONLINE", 1071, 24, 0x45DFB0)
+    local status = state == "game_over" and "SIGNAL LOST"
+        or state == "paused" and "SYSTEM PAUSED" or "SYSTEM ONLINE"
+    draw_text(status, 1071, 24, state == "game_over" and danger or 0x45DFB0)
 
     draw_line(left, 74, 1244, 74, border)
     draw_line(left, 638, 1244, 638, border)
     draw_line(left, top, left, bottom, border)
     draw_line(right, top, right, bottom, border)
-    for _, enemy in ipairs(enemies) do
-        if enemy.hp > 0 then
-            draw_enemy(enemy)
+    if state == "playing" then
+        for _, enemy in ipairs(enemies) do
+            if enemy.hp > 0 then
+                draw_enemy(enemy)
+            end
         end
+        for _, shot in ipairs(enemy_shots) do
+            draw_line(shot.x, shot.y, shot.x, math.min(bottom, shot.y + 12), danger, 4)
+        end
+        for _, shot in ipairs(player.shots) do
+            local head = math.max(top, shot.y - shot_length)
+            draw_line(shot.x, shot.y, shot.x, head, cyan, 4)
+            draw_line(shot.x, math.min(head + 6, shot.y), shot.x, head, 0xD7F4FF, 2)
+        end
+        draw_ship(player.x, player.y)
+    elseif state == "paused" then
+        draw_text("GAME PAUSED", 410, 300, 0x67E8F9)
+        draw_text("PRESS ESC TO RESUME", 365, 344, 0x91B4C6)
+    else
+        draw_text("GAME OVER", 425, 266, danger)
+        draw_text("FINAL SCORE  " .. score, 350, 310, 0xD7F4FF)
+        draw_text("WAVE  " .. wave, 425, 344, 0xD7F4FF)
+        draw_text("PRESS ENTER TO RESTART", 345, 400, 0x67E8F9)
     end
-    for _, shot in ipairs(enemy_shots) do
-        draw_line(shot.x, shot.y, shot.x, math.min(bottom, shot.y + 12), danger, 4)
-    end
-    for _, shot in ipairs(player.shots) do
-        local head = math.max(top, shot.y - shot_length)
-        draw_line(shot.x, shot.y, shot.x, head, cyan, 4)
-        draw_line(shot.x, math.min(head + 6, shot.y), shot.x, head, 0xD7F4FF, 2)
-    end
-    draw_ship(player.x, player.y)
     draw_text("HULL INTEGRITY", 964, 106, 0x91B4C6)
     draw_text(player.hp .. " / 100", 964, 140, player.hp <= 30 and danger or 0x45DFB0)
     draw_text("SCORE", 964, 200, 0x91B4C6)
     draw_text(tostring(score), 964, 234, 0xD7F4FF)
     draw_text("WAVE", 964, 294, 0x91B4C6)
     draw_text(tostring(wave), 964, 328, 0x67E8F9)
-    if #enemies == 0 then
+    if #enemies == 0 and state == "playing" then
         draw_text("WAVE CLEARED", 400, 350, 0x45DFB0)
     end
     draw_text("[ A / D ]   [ LEFT / RIGHT ]   MOVE", 36, 660, 0x91B4C6)
     draw_text("[ SPACE ]   FIRE", 620, 660, 0x91B4C6)
+    draw_text("[ ESC ] PAUSE", 1000, 660, 0x91B4C6)
 end

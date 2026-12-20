@@ -20,10 +20,10 @@ static bool pressed[SDL_SCANCODE_COUNT];
 
 static int key_down(lua_State *state)
 {
-    static const char *const names[] = {"A", "D", "Left", "Right", "Space", "Esc", NULL};
+    static const char *const names[] = {"A", "D", "Left", "Right", "Space", "Esc", "Enter", NULL};
     static const SDL_Scancode codes[] = {
         SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_LEFT,
-        SDL_SCANCODE_RIGHT, SDL_SCANCODE_SPACE, SDL_SCANCODE_ESCAPE
+        SDL_SCANCODE_RIGHT, SDL_SCANCODE_SPACE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_RETURN
     };
     SDL_Scancode code = codes[luaL_checkoption(state, 1, NULL, names)];
     lua_pushboolean(state, held[code] || pressed[code]);
