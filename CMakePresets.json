@@ -2,6 +2,16 @@
   "version": 2,
   "configurePresets": [
     {
+      "name": "web",
+      "displayName": "Web WASM32 (Emscripten)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/web",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+        "BUILD_TESTING": "OFF"
+      }
+    },
+    {
       "name": "windows",
       "displayName": "Windows x64 (MSYS2 UCRT64)",
       "generator": "Ninja",
@@ -15,6 +25,7 @@
     }
   ],
   "buildPresets": [
+    { "name": "web", "configurePreset": "web" },
     { "name": "windows", "configurePreset": "windows" },
     { "name": "linux", "configurePreset": "linux" }
   ],

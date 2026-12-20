@@ -1,15 +1,18 @@
 cmake_minimum_required(VERSION 3.20)
 project(GalacticAttack LANGUAGES C)
 
-find_package(SDL3 3.2 CONFIG REQUIRED)
-find_package(SDL3_ttf 3.2 CONFIG REQUIRED)
-find_package(Lua 5.4 EXACT REQUIRED)
-
 add_executable(GalacticAttack src/main.c)
-target_include_directories(GalacticAttack PRIVATE ${LUA_INCLUDE_DIR})
-target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ${LUA_LIBRARIES})
+if(EMSCRIPTEN)
+    include(cmake/web.cmake)
+else()
+    find_package(SDL3 3.2 CONFIG REQUIRED)
+    find_package(SDL3_ttf 3.2 CONFIG REQUIRED)
+    find_package(Lua 5.4 EXACT REQUIRED)
+    target_include_directories(GalacticAttack PRIVATE ${LUA_INCLUDE_DIR})
+    target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ${LUA_LIBRARIES})
+endif()
 
-if(NOT CMAKE_CROSSCOMPILING)
+if(NOT CMAKE_CROSSCOMPILING AND NOT EMSCRIPTEN)
     add_custom_target(run COMMAND GalacticAttack DEPENDS GalacticAttack
         USES_TERMINAL VERBATIM)
 endif()

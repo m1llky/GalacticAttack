@@ -128,7 +128,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     (void)argc;
     (void)argv;
 
+#ifndef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         return fail("SDL_Init");
     }
@@ -149,6 +151,12 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
                                      &window, &renderer)) {
         return fail("SDL_CreateWindowAndRenderer");
     }
+#ifdef __EMSCRIPTEN__
+    // Let the browser schedule presentation through requestAnimationFrame.
+    if (!SDL_SetRenderVSync(renderer, 1)) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_RENDER, "SDL_SetRenderVSync: %s", SDL_GetError());
+    }
+#endif
     if (!SDL_SetWindowMinimumSize(window, 960, 540)) {
         return fail("SDL_SetWindowMinimumSize");
     }

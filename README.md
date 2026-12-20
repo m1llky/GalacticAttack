@@ -25,6 +25,19 @@ cmake --preset linux
 cmake --build --preset linux --target run
 ```
 
+### Web WASM32 из Windows
+
+Установите [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) в `%USERPROFILE%\emsdk` и активируйте версию `7.0.5`. В командной строке Windows (`cmd.exe`) из корня проекта подключите SDK и инструменты MSYS2. При первой сборке нужен интернет для загрузки Lua и портов SDL.
+
+```bat
+call "%USERPROFILE%\emsdk\emsdk_env.bat"
+set "PATH=%PATH%;C:\msys64\ucrt64\bin"
+cmake --preset web
+cmake --build --preset web --target run
+```
+
+В новом терминале повторите первые две команды перед запуском. Сервер открывает [локальную страницу](http://127.0.0.1:8080/index.html) из `build/web/site`. Остановить сервер можно через Ctrl+C. Для сборки без запуска используйте `cmake --build --preset web`.
+
 ### Тесты
 
 После настройки CMake выполните команды для своей платформы. Тесты проверяют шаг симуляции и взаимодействие C с Lua без открытия окна.
@@ -47,4 +60,4 @@ Galactic Attack — учебная 2D-аркада о защите орбиты 
 - **SDL3_ttf** использует [JetBrains Mono Regular](https://github.com/JetBrains/JetBrainsMono/tree/v2.304) из проекта. [Лицензия SIL OFL 1.1](assets/fonts/OFL.txt).
 - **CMake 3.20+ и Ninja** собирают проект и копируют ресурсы. [Пресеты](CMakePresets.json) используют `build/windows-x64` и `~/build/GalacticAttack/linux-x64`. В WSL сборка в домашнем каталоге позволяет избежать ошибок прав доступа на `/mnt/c`.
 
-Проверены Windows x64 и Linux x64. Следующая цель — запуск в браузере через WebAssembly (WASM32).
+Проверены Windows x64, Linux x64 и Web WASM32 в Chrome. Для Web используются порты SDL3 3.4.2 и SDL3_ttf 3.2.2 из Emscripten 7.0.5 и исходники [Lua 5.4.8](https://www.lua.org/ftp/).
