@@ -13,21 +13,25 @@ local enemy_shot_limit = 8
 -- Half-contours run from the rear centre to the muzzle, mirrored when drawn.
 local types = {
     heavy = {
-        hp = 5, travel = 42, interval = 3.8, shot_speed = 200,
+        hp = 5, points = 300, travel = 42, interval = 3.8, shot_speed = 200,
         hull = {{0,-17},{17,-17},{22,-10},{31,-10},{33,6},{26,15},
                 {19,15},{16,5},{10,5},{6,17},{0,20}},
     },
     basic = {
-        hp = 2, travel = 65, interval = 4.5, shot_speed = 240,
+        hp = 2, points = 150, travel = 65, interval = 4.5, shot_speed = 240,
         hull = {{0,-12},{9,-8},{22,-14},{18,4},{11,10},{7,4},{0,15}},
     },
     fast = {
-        hp = 1, travel = 84, interval = 5.4, shot_speed = 300,
+        hp = 1, points = 100, travel = 84, interval = 5.4, shot_speed = 300,
         hull = {{0,-5},{16,-14},{11,-1},{0,16}},
     },
 }
 
 local formation_time
+local wave_delay
+local function difficulty()
+    return 1 + math.min(wave - 1, 10) * 0.1
+end
 local function spawn_row(kind, count, y, spacing, delay)
     for i = 1, count do
         local x = (left + right) / 2 + (i - (count + 1) / 2) * spacing
@@ -39,24 +43,30 @@ local function spawn_row(kind, count, y, spacing, delay)
     end
 end
 
-function init()
-    player.hp = 100
-    player.flash = 0
-    player.x = (left + right) / 2
+local function start_wave()
     player.shots = {}
     player.cooldown = 0
     enemies, enemy_shots = {}, {}
     formation_time = 0
+    wave_delay = 0
     spawn_row("heavy", 3, 144, 180, 0.6)
     spawn_row("basic", 5, 226, 138, 0.3)
     spawn_row("fast", 6, 304, 126, 0)
+end
+
+function init()
+    player.hp = 100
+    player.flash = 0
+    player.x = (left + right) / 2
+    score, wave = 0, 1
+    start_wave()
     print("Galactic Attack: " .. _VERSION .. " initialized")
 end
 
 local function patrol(enemy, spec)
     -- Follow the same turn with a short delay, easing into motion at spawn.
     local t = formation_time
-    local phase = (t - enemy.delay * (1 - math.exp(-t))) * 0.86
+    local phase = (t - enemy.delay * (1 - math.exp(-t))) * 0.86 * difficulty()
     local ease = math.min(1, t / 0.8)
     local travel = spec.travel * ease * (2 - ease)
     enemy.x = enemy.home_x + travel * math.sin(phase)
@@ -80,9 +90,9 @@ local function update_enemies(dt)
             if enemy.cooldown <= 0 and #enemy_shots < enemy_shot_limit then
                 enemy_shots[#enemy_shots + 1] = {
                     x = enemy.x, y = enemy.y + spec.hull[#spec.hull][2],
-                    speed = spec.shot_speed,
+                    speed = spec.shot_speed * difficulty(),
                 }
-                enemy.cooldown = spec.interval
+                enemy.cooldown = spec.interval / difficulty()
             end
         end
     end
@@ -116,6 +126,7 @@ local function resolve_hits()
             target.flash = 0.12
             table.remove(player.shots, i)
             if target.hp == 0 then
+                score = score + types[target.kind].points
                 for j, enemy in ipairs(enemies) do
                     if enemy == target then
                         table.remove(enemies, j)
@@ -161,6 +172,13 @@ function update(dt)
         player.cooldown = fire_steps
     end
     resolve_hits()
+    if #enemies == 0 and player.hp > 0 then
+        wave_delay = wave_delay + 1
+        if wave_delay >= 120 then
+            wave = wave + 1
+            start_wave()
+        end
+    end
 end
 
 local function draw_enemy(enemy)
@@ -229,6 +247,13 @@ function draw()
     draw_ship(player.x, player.y)
     draw_text("HULL INTEGRITY", 964, 106, 0x91B4C6)
     draw_text(player.hp .. " / 100", 964, 140, player.hp <= 30 and danger or 0x45DFB0)
+    draw_text("SCORE", 964, 200, 0x91B4C6)
+    draw_text(tostring(score), 964, 234, 0xD7F4FF)
+    draw_text("WAVE", 964, 294, 0x91B4C6)
+    draw_text(tostring(wave), 964, 328, 0x67E8F9)
+    if #enemies == 0 then
+        draw_text("WAVE CLEARED", 400, 350, 0x45DFB0)
+    end
     draw_text("[ A / D ]   [ LEFT / RIGHT ]   MOVE", 36, 660, 0x91B4C6)
     draw_text("[ SPACE ]   FIRE", 620, 660, 0x91B4C6)
 end

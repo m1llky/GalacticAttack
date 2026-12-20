@@ -3,7 +3,9 @@ dofile("scripts/game.lua")
 local start = init
 function init()
     start()
-    enemies = {}
+    for _, enemy in ipairs(enemies) do
+        enemy.hp = 0
+    end
 end
 
 local keys = {}
