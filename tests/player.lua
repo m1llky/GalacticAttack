@@ -37,3 +37,34 @@ for i = 1, 5000 do
                seed, i, tostring(keys.A), tostring(keys.D), player.x, player.y))
 end
 print("Player bounds: 5000 steps, seed=" .. seed)
+
+init()
+check({Space=true}, 1, 484)
+local shots = player.shots
+assert(#shots == 1 and shots[1].x == 484 and shots[1].y == 554)
+check({D=true}, 1, 491)
+assert(shots[1].x == 484 and shots[1].y == 542)
+check({Space=true}, 8, 491)
+assert(#shots == 1, "Releasing Space must not reset cooldown")
+check({Space=true}, 1, 491)
+assert(#shots == 2 and shots[2].x == 491)
+check({}, 29, 491)
+assert(#shots == 1 and shots[1].x == 491)
+check({}, 10, 491)
+assert(#shots == 0)
+
+init()
+keys = {Space=true}
+local fired = 0
+for step = 1, 600 do
+    update(1 / 60)
+    local count = #player.shots
+    assert(count <= 6, "Shot limit exceeded at step " .. step)
+    if player.shots[count].y == 554 then
+        fired = fired + 1
+        assert(step == 1 + (fired - 1) * 10, "Unexpected shot at step " .. step)
+    end
+end
+assert(fired == 60)
+init()
+assert(#player.shots == 0 and player.cooldown == 0)
