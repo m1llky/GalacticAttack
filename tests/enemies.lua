@@ -10,6 +10,7 @@ local expected = {
 
 init()
 local counts = {}
+player.y = 900 -- Isolate enemy behavior from player collisions.
 for _, e in ipairs(enemies) do
     counts[e.kind] = (counts[e.kind] or 0) + 1
     assert(e.hp == expected[e.kind].hp)

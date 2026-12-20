@@ -1,5 +1,11 @@
 dofile("scripts/game.lua")
 
+local start = init
+function init()
+    start()
+    enemies = {}
+end
+
 local keys = {}
 function key_down(key)
     return keys[key] == true

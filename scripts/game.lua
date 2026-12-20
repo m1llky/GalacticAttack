@@ -40,6 +40,8 @@ local function spawn_row(kind, count, y, spacing, delay)
 end
 
 function init()
+    player.hp = 100
+    player.flash = 0
     player.x = (left + right) / 2
     player.shots = {}
     player.cooldown = 0
@@ -86,7 +88,57 @@ local function update_enemies(dt)
     end
 end
 
+local function hit(shot, target, half_width, above, below, length, direction)
+    return math.abs(shot.x - target.x) <= half_width + 2
+        and math.min(shot.y, shot.y + direction * length) <= target.y + below
+        and math.max(shot.y, shot.y + direction * length) >= target.y - above
+end
+
+local function resolve_hits()
+    for i = #player.shots, 1, -1 do
+        local shot = player.shots[i]
+        -- Choose the nearest target along the upward firing direction.
+        local target
+        for _, enemy in ipairs(enemies) do
+            local hull = types[enemy.kind].hull
+            local width, above = 0, 0
+            for _, point in ipairs(hull) do
+                width = math.max(width, point[1])
+                above = math.max(above, -point[2])
+            end
+            if enemy.hp > 0 and hit(shot, enemy, width, above, hull[#hull][2], shot_length, -1)
+                and (not target or enemy.y > target.y) then
+                target = enemy
+            end
+        end
+        if target then
+            target.hp = target.hp - 1
+            target.flash = 0.12
+            table.remove(player.shots, i)
+            if target.hp == 0 then
+                for j, enemy in ipairs(enemies) do
+                    if enemy == target then
+                        table.remove(enemies, j)
+                        break
+                    end
+                end
+            end
+        end
+    end
+    for i = #enemy_shots, 1, -1 do
+        if hit(enemy_shots[i], player, wing, nose, 21, 12, 1) then
+            player.hp = math.max(0, player.hp - 10)
+            player.flash = 0.15
+            table.remove(enemy_shots, i)
+        end
+    end
+end
+
 function update(dt)
+    player.flash = math.max(0, player.flash - dt)
+    for _, enemy in ipairs(enemies) do
+        enemy.flash = math.max(0, (enemy.flash or 0) - dt)
+    end
     update_enemies(dt)
     local west = key_down("A") or key_down("Left")
     local east = key_down("D") or key_down("Right")
@@ -108,9 +160,11 @@ function update(dt)
         shots[#shots + 1] = {x = player.x, y = player.y - nose}
         player.cooldown = fire_steps
     end
+    resolve_hits()
 end
 
 local function draw_enemy(enemy)
+    local danger = (enemy.flash or 0) > 0 and 0xD7F4FF or danger
     local x, y = enemy.x, enemy.y
     local hull = types[enemy.kind].hull
     for side = -1, 1, 2 do
@@ -129,6 +183,7 @@ local function draw_enemy(enemy)
 end
 
 local function draw_ship(x, y)
+    local cyan = player.flash > 0 and danger or cyan
     -- Mirror the swept wings and twin engine nozzles around the cockpit.
     for side = -1, 1, 2 do
         local tip = x + side * (wing - 1)
@@ -172,6 +227,8 @@ function draw()
         draw_line(shot.x, math.min(head + 6, shot.y), shot.x, head, 0xD7F4FF, 2)
     end
     draw_ship(player.x, player.y)
+    draw_text("HULL INTEGRITY", 964, 106, 0x91B4C6)
+    draw_text(player.hp .. " / 100", 964, 140, player.hp <= 30 and danger or 0x45DFB0)
     draw_text("[ A / D ]   [ LEFT / RIGHT ]   MOVE", 36, 660, 0x91B4C6)
     draw_text("[ SPACE ]   FIRE", 620, 660, 0x91B4C6)
 end
