@@ -203,6 +203,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     (void)appstate;
     (void)argc;
     (void)argv;
+    SDL_Log("C standard: %ld, pointer size: %u bytes", (long)__STDC_VERSION__, (unsigned)sizeof(void *));
 
 #ifndef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
@@ -273,6 +274,15 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
     (void)appstate;
+#ifndef __EMSCRIPTEN__
+    if (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat &&
+        event->key.scancode == SDL_SCANCODE_F11) {
+        bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+        if (!SDL_SetWindowFullscreen(window, !fullscreen)) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetWindowFullscreen: %s", SDL_GetError());
+        }
+    }
+#endif
     if (event->type == SDL_EVENT_QUIT ||
         event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
         return SDL_APP_SUCCESS;
