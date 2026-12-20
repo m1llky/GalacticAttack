@@ -45,14 +45,50 @@ static SDL_AppResult lua_failure(const char *operation)
     return SDL_APP_FAILURE;
 }
 
+static SDL_Color check_color(lua_State *state, int index)
+{
+    lua_Integer rgb = luaL_checkinteger(state, index);
+    luaL_argcheck(state, rgb >= 0 && rgb <= 0xFFFFFF, index, "expected 0xRRGGBB");
+    return (SDL_Color){(Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, 255};
+}
+
+static int draw_line(lua_State *state)
+{
+    float x1 = (float)luaL_checknumber(state, 1);
+    float y1 = (float)luaL_checknumber(state, 2);
+    float x2 = (float)luaL_checknumber(state, 3);
+    float y2 = (float)luaL_checknumber(state, 4);
+    SDL_Color color = check_color(state, 5);
+    if (!SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a) ||
+        !SDL_RenderLine(renderer, x1, y1, x2, y2)) {
+        return luaL_error(state, "draw_line: %s", SDL_GetError());
+    }
+    return 0;
+}
+
+static int draw_triangle(lua_State *state)
+{
+    SDL_Color color = check_color(state, 7);
+    SDL_Vertex vertices[3] = {0};
+    for (int i = 0; i < 3; ++i) {
+        vertices[i].position.x = (float)luaL_checknumber(state, 2*i + 1);
+        vertices[i].position.y = (float)luaL_checknumber(state, 2*i + 2);
+        vertices[i].color = (SDL_FColor){color.r / 255.f, color.g / 255.f,
+                                         color.b / 255.f, 1.f};
+    }
+    if (!SDL_RenderGeometry(renderer, NULL, vertices, 3, NULL, 0)) {
+        return luaL_error(state, "draw_triangle: %s", SDL_GetError());
+    }
+    return 0;
+}
+
 static int draw_text(lua_State *state)
 {
     size_t length;
     const char *label = luaL_checklstring(state, 1, &length);
     float x = (float)luaL_checknumber(state, 2);
     float y = (float)luaL_checknumber(state, 3);
-    lua_Integer rgb = luaL_checkinteger(state, 4);
-    luaL_argcheck(state, rgb >= 0 && rgb <= 0xFFFFFF, 4, "expected 0xRRGGBB");
+    SDL_Color color = check_color(state, 4);
     if (!length) {
         return 0;
     }
@@ -75,8 +111,7 @@ static int draw_text(lua_State *state)
     if (!text) {
         return luaL_error(state, "TTF_CreateText: %s", SDL_GetError());
     }
-    bool ok = TTF_SetTextColor(text, (Uint8)(rgb >> 16), (Uint8)(rgb >> 8),
-                               (Uint8)rgb, 255) &&
+    bool ok = TTF_SetTextColor(text, color.r, color.g, color.b, color.a) &&
               SDL_SetRenderScale(renderer, 1.0f / sx, 1.0f / sy) &&
               TTF_DrawRendererText(text, SDL_roundf(x * sx), SDL_roundf(y * sy));
     bool restored = SDL_SetRenderScale(renderer, 1.0f, 1.0f);
@@ -185,6 +220,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
         return fail("TTF_CreateRendererTextEngine");
     }
     lua_register(lua, "draw_text", draw_text);
+    lua_register(lua, "draw_line", draw_line);
+    lua_register(lua, "draw_triangle", draw_triangle);
     previous_tick = SDL_GetTicksNS();
     return SDL_APP_CONTINUE;
 }
