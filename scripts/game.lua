@@ -1,5 +1,7 @@
 local left, right = 36, 932
 local wing, speed = 34, 420
+local side_gap = 10
+local min_x, max_x = left + wing + side_gap, right - wing - side_gap
 local cyan, border = 0x67E8F9, 0x29434F
 player = {y = 582}
 
@@ -12,7 +14,7 @@ function update(dt)
     local west = key_down("A") or key_down("Left")
     local east = key_down("D") or key_down("Right")
     local direction = (east and 1 or 0) - (west and 1 or 0)
-    player.x = math.max(left + wing, math.min(right - wing, player.x + direction * speed * dt))
+    player.x = math.max(min_x, math.min(max_x, player.x + direction * speed * dt))
 end
 
 local function draw_ship(x, y)
