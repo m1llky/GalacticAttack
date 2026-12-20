@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galactic Attack — Orbital Defense</title>
+<style>
+  body { margin: 0; background: #080D14; height: 100vh; display: grid; place-items: center; }
+  canvas { width: min(100vw, 177.77778vh); aspect-ratio: 16/9; display: block; outline: none; }
+</style>
+<canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="Galactic Attack"></canvas>
+<script>
+  const canvas = document.getElementById('canvas');
+  var Module = { canvas };
+  canvas.focus();
+</script>
+<script async type="text/javascript" src="index.js"></script>
+</html>
