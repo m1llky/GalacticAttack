@@ -274,13 +274,14 @@ function draw()
         end
         draw_ship(player.x, player.y)
     elseif state == "paused" then
-        draw_text("GAME PAUSED", 410, 300, 0x67E8F9)
-        draw_text("PRESS ESC TO RESUME", 365, 344, 0x91B4C6)
+        draw_text("GAME PAUSED", (left + right) / 2, 320, 0x67E8F9, true)
+        draw_text("PRESS ESC TO RESUME", (left + right) / 2, 368, 0x91B4C6, true)
     else
-        draw_text("GAME OVER", 425, 266, danger)
-        draw_text("FINAL SCORE  " .. score, 350, 310, 0xD7F4FF)
-        draw_text("WAVE  " .. wave, 425, 344, 0xD7F4FF)
-        draw_text("PRESS ENTER TO RESTART", 345, 400, 0x67E8F9)
+        local center = (left + right) / 2
+        draw_text("GAME OVER", center, 266, danger, true)
+        draw_text("FINAL SCORE  " .. score, center, 310, 0xD7F4FF, true)
+        draw_text("WAVE  " .. wave, center, 344, 0xD7F4FF, true)
+        draw_text("PRESS ENTER TO RESTART", center, 400, 0x67E8F9, true)
     end
     draw_text("HULL INTEGRITY", 964, 106, 0x91B4C6)
     draw_text(player.hp .. " / 100", 964, 140, player.hp <= 30 and danger or 0x45DFB0)
@@ -289,7 +290,7 @@ function draw()
     draw_text("WAVE", 964, 294, 0x91B4C6)
     draw_text(tostring(wave), 964, 328, 0x67E8F9)
     if #enemies == 0 and state == "playing" then
-        draw_text("WAVE CLEARED", 400, 350, 0x45DFB0)
+        draw_text("WAVE CLEARED", (left + right) / 2, 345, 0x45DFB0, true)
     end
     draw_text("[ A / D ]   [ LEFT / RIGHT ]   MOVE", 36, 660, 0x91B4C6)
     draw_text("[ SPACE ]   FIRE", 620, 660, 0x91B4C6)

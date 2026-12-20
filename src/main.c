@@ -124,6 +124,7 @@ static int draw_text(lua_State *state)
     float x = (float)luaL_checknumber(state, 2);
     float y = (float)luaL_checknumber(state, 3);
     SDL_Color color = check_color(state, 4);
+    bool centered = lua_toboolean(state, 5);
     if (!length) {
         return 0;
     }
@@ -146,9 +147,11 @@ static int draw_text(lua_State *state)
     if (!text) {
         return luaL_error(state, "TTF_CreateText: %s", SDL_GetError());
     }
-    bool ok = TTF_SetTextColor(text, color.r, color.g, color.b, color.a) &&
+    int width = 0;
+    bool ok = (!centered || TTF_GetTextSize(text, &width, NULL)) &&
+              TTF_SetTextColor(text, color.r, color.g, color.b, color.a) &&
               SDL_SetRenderScale(renderer, 1.0f / sx, 1.0f / sy) &&
-              TTF_DrawRendererText(text, SDL_roundf(x * sx), SDL_roundf(y * sy));
+              TTF_DrawRendererText(text, SDL_roundf(x * sx - width / 2.f), SDL_roundf(y * sy));
     bool restored = SDL_SetRenderScale(renderer, 1.0f, 1.0f);
     TTF_DestroyText(text);
     if (!ok || !restored) {
