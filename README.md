@@ -47,4 +47,4 @@ Galactic Attack — учебная 2D-аркада о защите орбиты 
 - **SDL3_ttf** использует [JetBrains Mono Regular](https://github.com/JetBrains/JetBrainsMono/tree/v2.304) из проекта. [Лицензия SIL OFL 1.1](assets/fonts/OFL.txt).
 - **CMake 3.20+ и Ninja** собирают проект и копируют ресурсы. [Пресеты](CMakePresets.json) используют `build/windows-x64` и `~/build/GalacticAttack/linux-x64`. В WSL сборка в домашнем каталоге позволяет избежать ошибок прав доступа на `/mnt/c`.
 
-Проверены Windows x64 и Linux x64. Linux x86 и Web WASM32 запланированы.
+Проверены Windows x64 и Linux x64. Следующая цель — запуск в браузере через WebAssembly (WASM32).
