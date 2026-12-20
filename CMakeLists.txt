@@ -16,6 +16,10 @@ endforeach()
 
 include(CTest)
 if(BUILD_TESTING AND NOT EMSCRIPTEN)
+    add_executable(test_timestep tests/timestep.c)
+    target_include_directories(test_timestep PRIVATE src)
+    set_target_properties(test_timestep PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    add_test(NAME timestep COMMAND test_timestep)
     add_test(NAME lua_runtime COMMAND ${CMAKE_COMMAND}
         "-DPROGRAM=$<TARGET_FILE:GalacticAttack>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/lua_runtime.cmake")

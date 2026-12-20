@@ -4,6 +4,7 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include <lauxlib.h>
 #include <lualib.h>
+#include "timestep.h"
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
@@ -13,6 +14,21 @@ static TTF_Font *font;
 static TTF_TextEngine *text_engine;
 static lua_State *lua;
 static Uint64 previous_tick;
+static uint64_t step_fraction;
+static bool held[SDL_SCANCODE_COUNT];
+static bool pressed[SDL_SCANCODE_COUNT];
+
+static int key_down(lua_State *state)
+{
+    static const char *const names[] = {"A", "D", "Left", "Right", "Space", "Esc", NULL};
+    static const SDL_Scancode codes[] = {
+        SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_LEFT,
+        SDL_SCANCODE_RIGHT, SDL_SCANCODE_SPACE, SDL_SCANCODE_ESCAPE
+    };
+    SDL_Scancode code = codes[luaL_checkoption(state, 1, NULL, names)];
+    lua_pushboolean(state, held[code] || pressed[code]);
+    return 1;
+}
 
 static SDL_AppResult fail(const char *operation)
 {
@@ -123,6 +139,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
         return SDL_APP_FAILURE;
     }
     luaL_openlibs(lua);
+    lua_register(lua, "key_down", key_down);
     if (load_game() != SDL_APP_CONTINUE) {
         return SDL_APP_FAILURE;
     }
@@ -171,6 +188,19 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
         event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
         return SDL_APP_SUCCESS;
     }
+    if (event->type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+        SDL_zeroa(held);
+        SDL_zeroa(pressed);
+    } else if (event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_KEY_UP) {
+        SDL_Scancode code = event->key.scancode;
+        if ((unsigned)code < SDL_SCANCODE_COUNT && !event->key.repeat) {
+            held[code] = event->type == SDL_EVENT_KEY_DOWN;
+            // Preserve a quick tap until at least one simulation step sees it.
+            if (held[code]) {
+                pressed[code] = true;
+            }
+        }
+    }
     return SDL_APP_CONTINUE;
 }
 
@@ -178,11 +208,15 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 {
     (void)appstate;
     Uint64 now = SDL_GetTicksNS();
-    lua_getglobal(lua, "update");
-    lua_pushnumber(lua, (double)(now - previous_tick) / SDL_NS_PER_SECOND);
+    unsigned steps = count_steps(&step_fraction, now - previous_tick);
     previous_tick = now;
-    if (lua_pcall(lua, 1, 0, 0) != LUA_OK) {
-        return lua_failure("update");
+    for (unsigned i = 0; i < steps; ++i) {
+        lua_getglobal(lua, "update");
+        lua_pushnumber(lua, 1.0 / STEPS_PER_SECOND);
+        if (lua_pcall(lua, 1, 0, 0) != LUA_OK) {
+            return lua_failure("update");
+        }
+        SDL_zeroa(pressed);
     }
 
     if (!SDL_SetRenderDrawColor(renderer, 0x08, 0x0D, 0x14, 0xFF)) {

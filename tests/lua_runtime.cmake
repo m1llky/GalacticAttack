@@ -19,7 +19,8 @@ endfunction()
 check_failure("function init(" "scripts/game.lua:1:")
 check_failure("error('load failed')" "scripts/game.lua:1: load failed")
 check_failure("function init() error('init failed') end" "Lua init: .*init failed")
-check_failure("function init() end" "Lua update: .*nil")
+check_failure("function init() end function draw() end" "Lua update: .*nil")
+check_failure("function init() key_down('bad') end" "Lua init: .*invalid option")
 check_failure("function init() end
 function update(dt) end
 function draw() draw_text('bad', 0, 0, -1) end" "Lua draw: .*expected 0xRRGGBB")
@@ -34,11 +35,14 @@ function init()
     frames = 0
 end
 function update(dt)
-    assert(type(dt) == 'number' and dt >= 0)
+    assert(dt == 1/60)
+    for _, key in ipairs({'A', 'D', 'Left', 'Right', 'Space', 'Esc'}) do
+        assert(key_down(key) == false)
+    end
     step(dt)
     frames = frames + 1
 end
 function draw()
     render()
-    if frames == 2 then error('two frames complete') end
+    if frames >= 2 then error('two frames complete') end
 end" "Lua draw: .*two frames complete")
