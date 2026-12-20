@@ -2,13 +2,17 @@ cmake_minimum_required(VERSION 3.20)
 project(GalacticAttack LANGUAGES C)
 
 find_package(SDL3 3.2 CONFIG REQUIRED)
+find_package(SDL3_ttf 3.2 CONFIG REQUIRED)
 find_package(Lua 5.4 EXACT REQUIRED)
 
 add_executable(GalacticAttack src/main.c)
 target_include_directories(GalacticAttack PRIVATE ${LUA_INCLUDE_DIR})
-target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3 ${LUA_LIBRARIES})
+target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ${LUA_LIBRARIES})
 
 configure_file(scripts/game.lua scripts/game.lua COPYONLY)
+foreach(file JetBrainsMono-Regular.ttf OFL.txt)
+    configure_file(assets/fonts/${file} assets/fonts/${file} COPYONLY)
+endforeach()
 
 include(CTest)
 if(BUILD_TESTING AND NOT EMSCRIPTEN)

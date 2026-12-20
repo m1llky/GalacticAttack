@@ -1,11 +1,16 @@
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <lauxlib.h>
 #include <lualib.h>
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
+enum { GAME_WIDTH = 1280, GAME_HEIGHT = 720 };
+static const float base_font_size = 22.0f;
+static TTF_Font *font;
+static TTF_TextEngine *text_engine;
 static lua_State *lua;
 static Uint64 previous_tick;
 
@@ -24,15 +29,63 @@ static SDL_AppResult lua_failure(const char *operation)
     return SDL_APP_FAILURE;
 }
 
-static SDL_AppResult load_game(void)
+static int draw_text(lua_State *state)
+{
+    size_t length;
+    const char *label = luaL_checklstring(state, 1, &length);
+    float x = (float)luaL_checknumber(state, 2);
+    float y = (float)luaL_checknumber(state, 3);
+    lua_Integer rgb = luaL_checkinteger(state, 4);
+    luaL_argcheck(state, rgb >= 0 && rgb <= 0xFFFFFF, 4, "expected 0xRRGGBB");
+    if (!length) {
+        return 0;
+    }
+
+    // Rasterize at the output resolution instead of enlarging logical pixels.
+    SDL_FRect area;
+    if (!SDL_GetRenderLogicalPresentationRect(renderer, &area)) {
+        return luaL_error(state, "text area: %s", SDL_GetError());
+    }
+    if (area.w <= 0 || area.h <= 0) {
+        return 0;
+    }
+    float sx = area.w / GAME_WIDTH;
+    float sy = area.h / GAME_HEIGHT;
+    float size = SDL_max(1.0f, SDL_roundf(base_font_size * sy));
+    if (TTF_GetFontSize(font) != size && !TTF_SetFontSize(font, size)) {
+        return luaL_error(state, "TTF_SetFontSize: %s", SDL_GetError());
+    }
+    TTF_Text *text = TTF_CreateText(text_engine, font, label, length);
+    if (!text) {
+        return luaL_error(state, "TTF_CreateText: %s", SDL_GetError());
+    }
+    bool ok = TTF_SetTextColor(text, (Uint8)(rgb >> 16), (Uint8)(rgb >> 8),
+                               (Uint8)rgb, 255) &&
+              SDL_SetRenderScale(renderer, 1.0f / sx, 1.0f / sy) &&
+              TTF_DrawRendererText(text, SDL_roundf(x * sx), SDL_roundf(y * sy));
+    bool restored = SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    TTF_DestroyText(text);
+    if (!ok || !restored) {
+        return luaL_error(state, "draw_text: %s", SDL_GetError());
+    }
+    return 0;
+}
+
+static char *resource_path(const char *relative)
 {
     const char *base = SDL_GetBasePath();
-    if (!base) {
-        return fail("SDL_GetBasePath");
-    }
     char *path = NULL;
-    if (SDL_asprintf(&path, "%sscripts/game.lua", base) < 0) {
-        return fail("SDL_asprintf");
+    if (!base || SDL_asprintf(&path, "%s%s", base, relative) < 0) {
+        return NULL;
+    }
+    return path;
+}
+
+static SDL_AppResult load_game(void)
+{
+    char *path = resource_path("scripts/game.lua");
+    if (!path) {
+        return fail("scripts/game.lua");
     }
     size_t size;
     char *source = SDL_LoadFile(path, &size);
@@ -75,10 +128,38 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     }
 
     if (!SDL_CreateWindowAndRenderer("Galactic Attack — Orbital Defense",
-                                     1280, 720, SDL_WINDOW_RESIZABLE,
+                                     GAME_WIDTH, GAME_HEIGHT, SDL_WINDOW_RESIZABLE,
                                      &window, &renderer)) {
         return fail("SDL_CreateWindowAndRenderer");
     }
+    if (!SDL_SetWindowMinimumSize(window, 960, 540)) {
+        return fail("SDL_SetWindowMinimumSize");
+    }
+    const float aspect = (float)GAME_WIDTH / GAME_HEIGHT;
+    if (!SDL_SetWindowAspectRatio(window, aspect, aspect)) {
+        return fail("SDL_SetWindowAspectRatio");
+    }
+    if (!SDL_SetRenderLogicalPresentation(renderer, GAME_WIDTH, GAME_HEIGHT,
+                                           SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+        return fail("SDL_SetRenderLogicalPresentation");
+    }
+    if (!TTF_Init()) {
+        return fail("TTF_Init");
+    }
+    char *path = resource_path("assets/fonts/JetBrainsMono-Regular.ttf");
+    if (!path) {
+        return fail("font path");
+    }
+    font = TTF_OpenFont(path, base_font_size);
+    SDL_free(path);
+    if (!font) {
+        return fail("TTF_OpenFont");
+    }
+    text_engine = TTF_CreateRendererTextEngine(renderer);
+    if (!text_engine) {
+        return fail("TTF_CreateRendererTextEngine");
+    }
+    lua_register(lua, "draw_text", draw_text);
     previous_tick = SDL_GetTicksNS();
     return SDL_APP_CONTINUE;
 }
@@ -126,6 +207,15 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     (void)result;
     if (lua) {
         lua_close(lua);
+    }
+    if (text_engine) {
+        TTF_DestroyRendererTextEngine(text_engine);
+    }
+    if (font) {
+        TTF_CloseFont(font);
+    }
+    if (TTF_WasInit()) {
+        TTF_Quit();
     }
     if (renderer) {
         SDL_DestroyRenderer(renderer);

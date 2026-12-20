@@ -1,6 +1,7 @@
 set(dir "${CMAKE_CURRENT_BINARY_DIR}/lua-test")
 file(MAKE_DIRECTORY "${dir}/scripts")
 file(COPY "${PROGRAM}" DESTINATION "${dir}")
+file(COPY "${CMAKE_CURRENT_BINARY_DIR}/assets/fonts" DESTINATION "${dir}/assets")
 get_filename_component(name "${PROGRAM}" NAME)
 set(ENV{SDL_VIDEO_DRIVER} dummy)
 set(ENV{SDL_RENDER_DRIVER} software)
@@ -19,6 +20,9 @@ check_failure("function init(" "scripts/game.lua:1:")
 check_failure("error('load failed')" "scripts/game.lua:1: load failed")
 check_failure("function init() error('init failed') end" "Lua init: .*init failed")
 check_failure("function init() end" "Lua update: .*nil")
+check_failure("function init() end
+function update(dt) end
+function draw() draw_text('bad', 0, 0, -1) end" "Lua draw: .*expected 0xRRGGBB")
 
 # Exercise the deployed script before forcing a controlled exit after two frames.
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/scripts/game.lua" game)
