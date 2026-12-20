@@ -23,6 +23,9 @@ check_failure("function init() end function draw() end" "Lua update: .*nil")
 check_failure("function init() key_down('bad') end" "Lua init: .*invalid option")
 check_failure("function init() end
 function update(dt) end
+function draw() draw_line(0, 0, 1, 1, 0, -1) end" "Lua draw: .*invalid line width")
+check_failure("function init() end
+function update(dt) end
 function draw() draw_text('bad', 0, 0, -1) end" "Lua draw: .*expected 0xRRGGBB")
 
 # Exercise the deployed script before forcing a controlled exit after two frames.

@@ -59,8 +59,43 @@ static int draw_line(lua_State *state)
     float x2 = (float)luaL_checknumber(state, 3);
     float y2 = (float)luaL_checknumber(state, 4);
     SDL_Color color = check_color(state, 5);
-    if (!SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a) ||
-        !SDL_RenderLine(renderer, x1, y1, x2, y2)) {
+    if (lua_isnoneornil(state, 6)) {
+        if (!SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a) ||
+            !SDL_RenderLine(renderer, x1, y1, x2, y2)) {
+            return luaL_error(state, "draw_line: %s", SDL_GetError());
+        }
+        return 0;
+    }
+
+    // Opaque stroke with a one-pixel alpha ramp on either side.
+    float width = (float)luaL_checknumber(state, 6);
+    luaL_argcheck(state, width >= 1.f && width <= GAME_WIDTH, 6, "invalid line width");
+    float dx = x2 - x1, dy = y2 - y1;
+    float length = SDL_sqrtf(dx * dx + dy * dy);
+    if (length == 0) {
+        return 0;
+    }
+    dx /= length;
+    dy /= length;
+    SDL_FRect area;
+    if (!SDL_GetRenderLogicalPresentationRect(renderer, &area)) {
+        return luaL_error(state, "line scale: %s", SDL_GetError());
+    }
+    float pixel = area.w > 0 ? GAME_WIDTH / area.w : 1.f;
+    float inner = SDL_max(0.01f, (width - pixel) / 2);
+    float outer = inner + pixel;
+    float offset[] = {-outer, -inner, inner, outer};
+    SDL_Vertex strip[8] = {0};
+    for (int i = 0; i < 4; ++i) {
+        float u = -dy * offset[i], v = dx * offset[i];
+        strip[2*i].position = (SDL_FPoint){x1 + u - dx*inner, y1 + v - dy*inner};
+        strip[2*i+1].position = (SDL_FPoint){x2 + u + dx*inner, y2 + v + dy*inner};
+        strip[2*i].color = strip[2*i+1].color = (SDL_FColor){
+            color.r / 255.f, color.g / 255.f, color.b / 255.f,
+            (i == 0 || i == 3) ? 0.f : 1.f};
+    }
+    static const int indices[] = {0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6, 6,5,7};
+    if (!SDL_RenderGeometry(renderer, NULL, strip, 8, indices, SDL_arraysize(indices))) {
         return luaL_error(state, "draw_line: %s", SDL_GetError());
     }
     return 0;
@@ -198,6 +233,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     const float aspect = (float)GAME_WIDTH / GAME_HEIGHT;
     if (!SDL_SetWindowAspectRatio(window, aspect, aspect)) {
         return fail("SDL_SetWindowAspectRatio");
+    }
+    if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)) {
+        return fail("SDL_SetRenderDrawBlendMode");
     }
     if (!SDL_SetRenderLogicalPresentation(renderer, GAME_WIDTH, GAME_HEIGHT,
                                            SDL_LOGICAL_PRESENTATION_LETTERBOX)) {

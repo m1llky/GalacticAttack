@@ -18,20 +18,22 @@ end
 local function draw_ship(x, y)
     -- Mirror the swept wings and twin engine nozzles around the cockpit.
     for side = -1, 1, 2 do
-        local tip = x + side * wing
+        local tip = x + side * (wing - 1)
         local root = x + side * 10
         local engine = x + side * 17
-        draw_triangle(x, y - 28, root, y + 12, x, y + 6, border)
-        draw_triangle(root, y - 4, tip, y + 16, root, y + 9, 0x0C151E)
-        draw_line(x, y - 28, root, y - 4, cyan)
-        draw_line(root, y - 4, tip, y + 16, cyan)
-        draw_line(tip, y + 16, engine, y + 10, cyan)
-        draw_line(engine, y + 10, root, y + 14, cyan)
-        draw_line(root, y + 14, x, y + 7, cyan)
-        draw_line(engine, y - 5, engine, y + 8, cyan)
-        draw_triangle(root, y + 16, engine, y + 14, root, y + 22, cyan)
+        draw_triangle(x, y - 28, root, y + 14, x, y + 7, border)
+        draw_triangle(root, y - 4, tip, y + 16, root, y + 10, 0x0C151E)
+        draw_line(x, y - 28, root, y - 4, cyan, 2)
+        draw_line(root, y - 4, tip, y + 16, cyan, 2)
+        draw_line(tip, y + 16, engine, y + 10, cyan, 2)
+        draw_line(engine, y + 10, root, y + 14, cyan, 2)
+        draw_line(root, y + 14, x, y + 7, cyan, 2)
+        draw_line(root, y - 4, root, y + 14, cyan, 1.5)
+        draw_line(root, y + 14, root, y + 21, cyan, 2)
+        draw_line(root, y + 21, engine, y + 10, cyan, 2)
+        draw_line(x, y - 15, x + side * 4, y + 2, 0xD7F4FF, 1.5)
     end
-    draw_triangle(x, y - 16, x - 4, y + 2, x + 4, y + 2, 0xD7F4FF)
+    draw_triangle(x, y - 15, x - 4, y + 2, x + 4, y + 2, 0xD7F4FF)
 end
 
 function draw()
