@@ -9,6 +9,11 @@ add_executable(GalacticAttack src/main.c)
 target_include_directories(GalacticAttack PRIVATE ${LUA_INCLUDE_DIR})
 target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ${LUA_LIBRARIES})
 
+if(NOT CMAKE_CROSSCOMPILING)
+    add_custom_target(run COMMAND GalacticAttack DEPENDS GalacticAttack
+        USES_TERMINAL VERBATIM)
+endif()
+
 configure_file(scripts/game.lua scripts/game.lua COPYONLY)
 foreach(file JetBrainsMono-Regular.ttf OFL.txt)
     configure_file(assets/fonts/${file} assets/fonts/${file} COPYONLY)
