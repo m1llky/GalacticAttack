@@ -3,19 +3,91 @@ local wing, speed = 34, 420
 local side_gap = 10
 local min_x, max_x = left + wing + side_gap, right - wing - side_gap
 local cyan, border = 0x67E8F9, 0x29434F
-local top, nose = 90, 28
+local top, bottom, nose = 90, 622, 28
 local shot_speed, shot_length, shot_limit = 720, 16, 6
 local fire_steps = 10 -- Six shots per second at 60 simulation steps per second.
 player = {y = 582}
+
+local danger = 0xFB7185
+local enemy_shot_limit = 8
+-- Half-contours run from the rear centre to the muzzle, mirrored when drawn.
+local types = {
+    heavy = {
+        hp = 5, travel = 42, interval = 3.8, shot_speed = 200,
+        hull = {{0,-17},{17,-17},{22,-10},{31,-10},{33,6},{26,15},
+                {19,15},{16,5},{10,5},{6,17},{0,20}},
+    },
+    basic = {
+        hp = 2, travel = 65, interval = 4.5, shot_speed = 240,
+        hull = {{0,-12},{9,-8},{22,-14},{18,4},{11,10},{7,4},{0,15}},
+    },
+    fast = {
+        hp = 1, travel = 84, interval = 5.4, shot_speed = 300,
+        hull = {{0,-5},{16,-14},{11,-1},{0,16}},
+    },
+}
+
+local formation_time
+local function spawn_row(kind, count, y, spacing, delay)
+    for i = 1, count do
+        local x = (left + right) / 2 + (i - (count + 1) / 2) * spacing
+        enemies[#enemies + 1] = {
+            kind = kind, hp = types[kind].hp, x = x, y = y,
+            home_x = x, home_y = y, delay = delay + (i - 1) * 0.09,
+            cooldown = 0.8 + ((#enemies * 5) % 14) * 0.28,
+        }
+    end
+end
 
 function init()
     player.x = (left + right) / 2
     player.shots = {}
     player.cooldown = 0
+    enemies, enemy_shots = {}, {}
+    formation_time = 0
+    spawn_row("heavy", 3, 144, 180, 0.6)
+    spawn_row("basic", 5, 226, 138, 0.3)
+    spawn_row("fast", 6, 304, 126, 0)
     print("Galactic Attack: " .. _VERSION .. " initialized")
 end
 
+local function patrol(enemy, spec)
+    -- Follow the same turn with a short delay, easing into motion at spawn.
+    local t = formation_time
+    local phase = (t - enemy.delay * (1 - math.exp(-t))) * 0.86
+    local ease = math.min(1, t / 0.8)
+    local travel = spec.travel * ease * (2 - ease)
+    enemy.x = enemy.home_x + travel * math.sin(phase)
+    enemy.y = enemy.home_y + travel * 0.07 * (1 - math.cos(phase))
+end
+
+local function update_enemies(dt)
+    formation_time = formation_time + dt
+    for i = #enemy_shots, 1, -1 do
+        local shot = enemy_shots[i]
+        shot.y = shot.y + shot.speed * dt
+        if shot.y >= bottom then
+            table.remove(enemy_shots, i)
+        end
+    end
+    for _, enemy in ipairs(enemies) do
+        if enemy.hp > 0 then
+            local spec = types[enemy.kind]
+            patrol(enemy, spec)
+            enemy.cooldown = enemy.cooldown - dt
+            if enemy.cooldown <= 0 and #enemy_shots < enemy_shot_limit then
+                enemy_shots[#enemy_shots + 1] = {
+                    x = enemy.x, y = enemy.y + spec.hull[#spec.hull][2],
+                    speed = spec.shot_speed,
+                }
+                enemy.cooldown = spec.interval
+            end
+        end
+    end
+end
+
 function update(dt)
+    update_enemies(dt)
     local west = key_down("A") or key_down("Left")
     local east = key_down("D") or key_down("Right")
     local direction = (east and 1 or 0) - (west and 1 or 0)
@@ -36,6 +108,24 @@ function update(dt)
         shots[#shots + 1] = {x = player.x, y = player.y - nose}
         player.cooldown = fire_steps
     end
+end
+
+local function draw_enemy(enemy)
+    local x, y = enemy.x, enemy.y
+    local hull = types[enemy.kind].hull
+    for side = -1, 1, 2 do
+        for i = 2, #hull do
+            local a, b = hull[i - 1], hull[i]
+            draw_line(x + side * a[1], y + a[2], x + side * b[1], y + b[2], danger, 2)
+        end
+        if enemy.kind == "heavy" then
+            draw_line(x + side * 8, y - 9, x + side * 17, y - 2, danger, 2)
+            draw_line(x + side * 25, y - 4, x + side * 25, y + 9, danger, 4)
+        elseif enemy.kind == "basic" then
+            draw_line(x + side * 9, y - 8, x + side * 7, y + 4, danger, 2)
+        end
+    end
+    draw_triangle(x - 5, y - 3, x + 5, y - 3, x, y + 6, danger)
 end
 
 local function draw_ship(x, y)
@@ -66,8 +156,16 @@ function draw()
 
     draw_line(left, 74, 1244, 74, border)
     draw_line(left, 638, 1244, 638, border)
-    draw_line(left, top, left, 622, border)
-    draw_line(right, top, right, 622, border)
+    draw_line(left, top, left, bottom, border)
+    draw_line(right, top, right, bottom, border)
+    for _, enemy in ipairs(enemies) do
+        if enemy.hp > 0 then
+            draw_enemy(enemy)
+        end
+    end
+    for _, shot in ipairs(enemy_shots) do
+        draw_line(shot.x, shot.y, shot.x, math.min(bottom, shot.y + 12), danger, 4)
+    end
     for _, shot in ipairs(player.shots) do
         local head = math.max(top, shot.y - shot_length)
         draw_line(shot.x, shot.y, shot.x, head, cyan, 4)
