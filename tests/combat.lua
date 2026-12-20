@@ -12,6 +12,7 @@ for hp = 4, 0, -1 do
     assert(target.hp == hp and #player.shots == 0)
 end
 assert(#enemies == 0)
+assert(combat_log[#combat_log].message == "WAVE CLEARED")
 for hp = 90, 0, -10 do
     enemy_shots = {{x = player.x, y = player.y - 30, speed = 240}}
     update(dt)
@@ -20,8 +21,10 @@ end
 enemy_shots = {{x = player.x, y = player.y, speed = 240}}
 update(dt)
 assert(player.hp == 0)
+assert(#combat_log == 5 and combat_log[5].message == "SIGNAL LOST")
 init()
 assert(player.hp == 100 and player.flash == 0)
+assert(#combat_log == 2 and combat_log[1].message == "SYSTEM ONLINE")
 enemy_shots = {{x = player.x + 100, y = player.y, speed = 240}}
 update(dt)
 assert(player.hp == 100 and #enemy_shots == 1)

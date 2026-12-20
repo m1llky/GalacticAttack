@@ -30,6 +30,11 @@ local types = {
 local formation_time
 local wave_delay
 local escape_held, enter_held
+local green, muted, white, panel = 0x45DFB0, 0x91B4C6, 0xD7F4FF, 0x0C151E
+local function log_event(message, color)
+    if #combat_log == 5 then table.remove(combat_log, 1) end
+    combat_log[#combat_log + 1] = {message = message, color = color}
+end
 local function difficulty()
     return 1 + math.min(wave - 1, 10) * 0.1
 end
@@ -53,6 +58,7 @@ local function start_wave()
     spawn_row("heavy", 3, 144, 180, 0.6)
     spawn_row("basic", 5, 226, 138, 0.3)
     spawn_row("fast", 6, 304, 126, 0)
+    log_event("WAVE " .. wave .. " INBOUND", cyan)
 end
 
 function init()
@@ -62,6 +68,8 @@ function init()
     player.flash = 0
     player.x = (left + right) / 2
     score, wave = 0, 1
+    combat_log = {}
+    log_event("SYSTEM ONLINE", green)
     start_wave()
     print("Galactic Attack: " .. _VERSION .. " initialized")
 end
@@ -130,6 +138,7 @@ local function resolve_hits()
             table.remove(player.shots, i)
             if target.hp == 0 then
                 score = score + types[target.kind].points
+                log_event(target.kind:upper() .. " +" .. types[target.kind].points, green)
                 for j, enemy in ipairs(enemies) do
                     if enemy == target then
                         table.remove(enemies, j)
@@ -141,7 +150,9 @@ local function resolve_hits()
     end
     for i = #enemy_shots, 1, -1 do
         if hit(enemy_shots[i], player, wing, nose, 21, 12, 1) then
-            player.hp = math.max(0, player.hp - 10)
+            local damage = math.min(player.hp, 10)
+            player.hp = player.hp - damage
+            if damage > 0 then log_event("HULL -" .. damage .. " HP", danger) end
             player.flash = 0.15
             table.remove(enemy_shots, i)
         end
@@ -195,9 +206,11 @@ function update(dt)
     resolve_hits()
     if player.hp == 0 then
         state = "game_over"
+        log_event("SIGNAL LOST", danger)
         return
     end
     if #enemies == 0 and player.hp > 0 then
+        if wave_delay == 0 then log_event("WAVE CLEARED", green) end
         wave_delay = wave_delay + 1
         if wave_delay >= 120 then
             wave = wave + 1
@@ -247,6 +260,42 @@ local function draw_ship(x, y)
     draw_triangle(x, y - 15, x - 4, y + 2, x + 4, y + 2, 0xD7F4FF)
 end
 
+local function fill_rect(x, y, w, h, color)
+    draw_triangle(x, y, x + w, y, x + w, y + h, color)
+    draw_triangle(x, y, x + w, y + h, x, y + h, color)
+end
+
+local function draw_hud()
+    fill_rect(952, 90, 292, 532, panel)
+    local x = 970
+    draw_text("HULL INTEGRITY", x, 106, muted)
+    local health_color = player.hp <= 30 and danger or green
+    draw_text(player.hp .. " / 100", x, 140, health_color)
+    for i = 0, 9 do
+        local fraction = math.max(0, math.min(1, (player.hp - i * 10) / 10))
+        fill_rect(x + i * 26, 176, 21, 12, border)
+        if fraction > 0 then
+            fill_rect(x + i * 26, 176, 21 * fraction, 12, health_color)
+        end
+    end
+    draw_line(x, 204, 1226, 204, border)
+    draw_text("SCORE", x, 218, muted)
+    draw_text(tostring(score), x, 250, white)
+    draw_text("WAVE", x, 298, muted)
+    draw_text(tostring(wave), x, 330, cyan)
+    draw_text("HOSTILES", 1097, 298, muted)
+    local alive = 0
+    for _, enemy in ipairs(enemies) do
+        if enemy.hp > 0 then alive = alive + 1 end
+    end
+    draw_text(tostring(alive), 1097, 330, alive > 0 and danger or green)
+    draw_line(x, 373, 1226, 373, border)
+    draw_text("COMBAT LOG", x, 390, muted)
+    for i, entry in ipairs(combat_log) do
+        draw_text(entry.message, x, 430 + (i - 1) * 34, entry.color)
+    end
+end
+
 function draw()
     draw_text("GALACTIC ATTACK", 36, 24, 0x67E8F9)
     draw_text("ORBITAL DEFENSE", 540, 24, 0xD7F4FF)
@@ -283,12 +332,7 @@ function draw()
         draw_text("WAVE  " .. wave, center, 344, 0xD7F4FF, true)
         draw_text("PRESS ENTER TO RESTART", center, 400, 0x67E8F9, true)
     end
-    draw_text("HULL INTEGRITY", 964, 106, 0x91B4C6)
-    draw_text(player.hp .. " / 100", 964, 140, player.hp <= 30 and danger or 0x45DFB0)
-    draw_text("SCORE", 964, 200, 0x91B4C6)
-    draw_text(tostring(score), 964, 234, 0xD7F4FF)
-    draw_text("WAVE", 964, 294, 0x91B4C6)
-    draw_text(tostring(wave), 964, 328, 0x67E8F9)
+    draw_hud()
     if #enemies == 0 and state == "playing" then
         draw_text("WAVE CLEARED", (left + right) / 2, 345, 0x45DFB0, true)
     end

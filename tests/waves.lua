@@ -19,6 +19,7 @@ for round = 1, 15 do
     update(dt)
     assert(wave == round + 1 and #enemies == 14 and player.hp == 80)
     assert(#enemy_shots == 0 and #player.shots == 0)
+    assert(#combat_log <= 5 and combat_log[#combat_log].message == "WAVE " .. wave .. " INBOUND")
     enemies[1].cooldown = 0
     update(dt)
     assert(enemy_shots[1].speed == 200 * (1 + math.min(round, 10) * 0.1))
