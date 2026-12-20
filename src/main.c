@@ -59,6 +59,9 @@ static int draw_line(lua_State *state)
     float x2 = (float)luaL_checknumber(state, 3);
     float y2 = (float)luaL_checknumber(state, 4);
     SDL_Color color = check_color(state, 5);
+    lua_Integer alpha = luaL_optinteger(state, 7, 255);
+    luaL_argcheck(state, alpha >= 0 && alpha <= 255, 7, "expected alpha 0..255");
+    color.a = (Uint8)alpha;
     if (lua_isnoneornil(state, 6)) {
         if (!SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a) ||
             !SDL_RenderLine(renderer, x1, y1, x2, y2)) {
@@ -92,7 +95,7 @@ static int draw_line(lua_State *state)
         strip[2*i+1].position = (SDL_FPoint){x2 + u + dx*inner, y2 + v + dy*inner};
         strip[2*i].color = strip[2*i+1].color = (SDL_FColor){
             color.r / 255.f, color.g / 255.f, color.b / 255.f,
-            (i == 0 || i == 3) ? 0.f : 1.f};
+            (i == 0 || i == 3) ? 0.f : color.a / 255.f};
     }
     static const int indices[] = {0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6, 6,5,7};
     if (!SDL_RenderGeometry(renderer, NULL, strip, 8, indices, SDL_arraysize(indices))) {

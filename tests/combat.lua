@@ -28,6 +28,21 @@ assert(#combat_log == 2 and combat_log[1].message == "SYSTEM ONLINE")
 enemy_shots = {{x = player.x + 100, y = player.y, speed = 240}}
 update(dt)
 assert(player.hp == 100 and #enemy_shots == 1)
+-- Rendering must leave gameplay state intact, including after a hit.
+local strokes = 0
+function draw_line(_, _, _, _, _, _, alpha)
+    if alpha then
+        assert(alpha >= 0 and alpha <= 255)
+        strokes = strokes + 1
+    end
+end
+function draw_triangle() end
+function draw_text() end
+enemy_shots = {{x = player.x, y = player.y, speed = 240}}
+update(dt)
+local hp_before, score_before = player.hp, score
+draw()
+assert(strokes > 0 and player.hp == hp_before and score == score_before)
 math.randomseed(1729)
 for step = 1, 5000 do
     enemy_shots = {{x = player.x + math.random(-60,60), y = player.y - 30, speed = 240}}

@@ -31,6 +31,46 @@ local formation_time
 local wave_delay
 local escape_held, enter_held
 local green, muted, white, panel = 0x45DFB0, 0x91B4C6, 0xD7F4FF, 0x0C151E
+local stars, particles
+local function init_effects()
+    stars, particles = {}, {}
+    for i = 1, 64 do
+        stars[i] = {
+            x = left + 6 + (i * 197 % 884),
+            y = top + (i * 131 % (bottom - top)),
+            speed = 9 + i % 3 * 8,
+            color = i % 3 == 0 and 0x29434F or 0x182A36,
+        }
+    end
+end
+
+local function burst(x, y, color, count)
+    for i = 1, count do
+        if #particles >= 160 then break end
+        local angle = i * 2.399963
+        local speed = 45 + i % 5 * 24
+        particles[#particles + 1] = {
+            x = x, y = y, vx = math.cos(angle) * speed,
+            vy = math.sin(angle) * speed, life = 0.35 + i % 4 * 0.07,
+            color = color,
+        }
+    end
+end
+
+local function update_effects(dt)
+    for _, star in ipairs(stars) do
+        star.y = top + (star.y - top + star.speed * dt) % (bottom - top)
+    end
+    for i = #particles, 1, -1 do
+        local p = particles[i]
+        p.life = p.life - dt
+        p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+        if p.life <= 0 or p.x < left + 3 or p.x > right - 3
+            or p.y < top + 3 or p.y > bottom - 3 then
+            table.remove(particles, i)
+        end
+    end
+end
 local function log_event(message, color)
     if #combat_log == 5 then table.remove(combat_log, 1) end
     combat_log[#combat_log + 1] = {message = message, color = color}
@@ -69,6 +109,7 @@ function init()
     player.x = (left + right) / 2
     score, wave = 0, 1
     combat_log = {}
+    init_effects()
     log_event("SYSTEM ONLINE", green)
     start_wave()
     print("Galactic Attack: " .. _VERSION .. " initialized")
@@ -135,6 +176,7 @@ local function resolve_hits()
         if target then
             target.hp = target.hp - 1
             target.flash = 0.12
+            burst(shot.x, target.y, danger, target.hp == 0 and 18 or 5)
             table.remove(player.shots, i)
             if target.hp == 0 then
                 score = score + types[target.kind].points
@@ -154,6 +196,7 @@ local function resolve_hits()
             player.hp = player.hp - damage
             if damage > 0 then log_event("HULL -" .. damage .. " HP", danger) end
             player.flash = 0.15
+            burst(enemy_shots[i].x, player.y, danger, 10)
             table.remove(enemy_shots, i)
         end
     end
@@ -177,6 +220,7 @@ function update(dt)
         return
     end
     if state == "paused" then return end
+    update_effects(dt)
 
     player.flash = math.max(0, player.flash - dt)
     for _, enemy in ipairs(enemies) do
@@ -296,6 +340,25 @@ local function draw_hud()
     end
 end
 
+local function draw_space()
+    for x = left + 64, right - 1, 64 do
+        draw_line(x, top, x, bottom, 0x101D28)
+    end
+    for y = top + 64, bottom - 1, 64 do
+        draw_line(left, y, right, y, 0x101D28)
+    end
+    for _, star in ipairs(stars) do
+        draw_line(star.x, star.y, star.x, math.min(bottom, star.y + 2), star.color)
+    end
+end
+
+local function draw_particles()
+    for _, p in ipairs(particles) do
+        local alpha = math.floor(math.min(1, p.life / 0.45) * 255)
+        draw_line(p.x, p.y, p.x - p.vx * 0.018, p.y - p.vy * 0.018, p.color, 2, alpha)
+    end
+end
+
 function draw()
     draw_text("GALACTIC ATTACK", 36, 24, 0x67E8F9)
     draw_text("ORBITAL DEFENSE", 540, 24, 0xD7F4FF)
@@ -308,20 +371,24 @@ function draw()
     draw_line(left, top, left, bottom, border)
     draw_line(right, top, right, bottom, border)
     if state == "playing" then
+        draw_space()
         for _, enemy in ipairs(enemies) do
             if enemy.hp > 0 then
                 draw_enemy(enemy)
             end
         end
         for _, shot in ipairs(enemy_shots) do
+            draw_line(shot.x, shot.y, shot.x, math.min(bottom, shot.y + 12), danger, 9, 40)
             draw_line(shot.x, shot.y, shot.x, math.min(bottom, shot.y + 12), danger, 4)
         end
         for _, shot in ipairs(player.shots) do
             local head = math.max(top, shot.y - shot_length)
+            draw_line(shot.x, shot.y, shot.x, head, cyan, 10, 40)
             draw_line(shot.x, shot.y, shot.x, head, cyan, 4)
             draw_line(shot.x, math.min(head + 6, shot.y), shot.x, head, 0xD7F4FF, 2)
         end
         draw_ship(player.x, player.y)
+        draw_particles()
     elseif state == "paused" then
         draw_text("GAME PAUSED", (left + right) / 2, 320, 0x67E8F9, true)
         draw_text("PRESS ESC TO RESUME", (left + right) / 2, 368, 0x91B4C6, true)
