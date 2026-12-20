@@ -1,3 +1,4 @@
+// SDL предоставляет точку входа и вызывает четыре функции жизненного цикла.
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -6,6 +7,7 @@
 #include <lualib.h>
 #include "timestep.h"
 
+// Ресурсы ядра существуют в течение одного запуска приложения.
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 enum { GAME_WIDTH = 1280, GAME_HEIGHT = 720 };
@@ -15,9 +17,11 @@ static TTF_TextEngine *text_engine;
 static lua_State *lua;
 static Uint64 previous_tick;
 static uint64_t step_fraction;
+// held хранит удержание, pressed сохраняет короткое нажатие до ближайшего шага.
 static bool held[SDL_SCANCODE_COUNT];
 static bool pressed[SDL_SCANCODE_COUNT];
 
+// API Lua: принимает имя физической клавиши и возвращает одно логическое значение.
 static int key_down(lua_State *state)
 {
     static const char *const names[] = {"A", "D", "Left", "Right", "Space", "Esc", "Enter", NULL};
@@ -30,12 +34,14 @@ static int key_down(lua_State *state)
     return 1;
 }
 
+// Ошибка SDL: журналируем операцию и просим SDL завершить приложение.
 static SDL_AppResult fail(const char *operation)
 {
     SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s: %s", operation, SDL_GetError());
     return SDL_APP_FAILURE;
 }
 
+// lua_pcall оставляет ошибку на вершине стека. Считываем её и удаляем.
 static SDL_AppResult lua_failure(const char *operation)
 {
     const char *message = lua_tostring(lua, -1);
@@ -45,6 +51,7 @@ static SDL_AppResult lua_failure(const char *operation)
     return SDL_APP_FAILURE;
 }
 
+// Из целого 0xRRGGBB выделяем три байта цвета с помощью битовых сдвигов.
 static SDL_Color check_color(lua_State *state, int index)
 {
     lua_Integer rgb = luaL_checkinteger(state, index);
@@ -52,6 +59,7 @@ static SDL_Color check_color(lua_State *state, int index)
     return (SDL_Color){(Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, 255};
 }
 
+// API Lua: координаты концов, RGB, необязательные толщина и прозрачность.
 static int draw_line(lua_State *state)
 {
     float x1 = (float)luaL_checknumber(state, 1);
@@ -70,6 +78,7 @@ static int draw_line(lua_State *state)
         return 0;
     }
 
+    // Толстую линию строим из треугольников с плавным переходом альфа-канала.
     // Opaque stroke with a one-pixel alpha ramp on either side.
     float width = (float)luaL_checknumber(state, 6);
     luaL_argcheck(state, width >= 1.f && width <= GAME_WIDTH, 6, "invalid line width");
@@ -78,12 +87,14 @@ static int draw_line(lua_State *state)
     if (length == 0) {
         return 0;
     }
+    // Единичное направление линии позволяет получить перпендикуляр (-dy, dx).
     dx /= length;
     dy /= length;
     SDL_FRect area;
     if (!SDL_GetRenderLogicalPresentationRect(renderer, &area)) {
         return luaL_error(state, "line scale: %s", SDL_GetError());
     }
+    // Переводим один физический пиксель в логические координаты.
     float pixel = area.w > 0 ? GAME_WIDTH / area.w : 1.f;
     float inner = SDL_max(0.01f, (width - pixel) / 2);
     float outer = inner + pixel;
@@ -97,6 +108,7 @@ static int draw_line(lua_State *state)
             color.r / 255.f, color.g / 255.f, color.b / 255.f,
             (i == 0 || i == 3) ? 0.f : color.a / 255.f};
     }
+    // Индексы соединяют восемь вершин в шесть треугольников.
     static const int indices[] = {0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6, 6,5,7};
     if (!SDL_RenderGeometry(renderer, NULL, strip, 8, indices, SDL_arraysize(indices))) {
         return luaL_error(state, "draw_line: %s", SDL_GetError());
@@ -104,6 +116,7 @@ static int draw_line(lua_State *state)
     return 0;
 }
 
+// API Lua: три точки и цвет. SDL заполняет треугольник через буфер вершин.
 static int draw_triangle(lua_State *state)
 {
     SDL_Color color = check_color(state, 7);
@@ -120,6 +133,7 @@ static int draw_triangle(lua_State *state)
     return 0;
 }
 
+// API Lua: строка, позиция, цвет и необязательное центрирование.
 static int draw_text(lua_State *state)
 {
     size_t length;
@@ -132,6 +146,7 @@ static int draw_text(lua_State *state)
         return 0;
     }
 
+    // Растеризуем шрифт под физическое разрешение для чёткого текста.
     // Rasterize at the output resolution instead of enlarging logical pixels.
     SDL_FRect area;
     if (!SDL_GetRenderLogicalPresentationRect(renderer, &area)) {
@@ -150,11 +165,13 @@ static int draw_text(lua_State *state)
     if (!text) {
         return luaL_error(state, "TTF_CreateText: %s", SDL_GetError());
     }
+    // При центрировании измеряем ширину текста, затем временно компенсируем масштаб.
     int width = 0;
     bool ok = (!centered || TTF_GetTextSize(text, &width, NULL)) &&
               TTF_SetTextColor(text, color.r, color.g, color.b, color.a) &&
               SDL_SetRenderScale(renderer, 1.0f / sx, 1.0f / sy) &&
               TTF_DrawRendererText(text, SDL_roundf(x * sx - width / 2.f), SDL_roundf(y * sy));
+    // Восстанавливаем масштаб для остальных объектов и освобождаем временный текст.
     bool restored = SDL_SetRenderScale(renderer, 1.0f, 1.0f);
     TTF_DestroyText(text);
     if (!ok || !restored) {
@@ -163,6 +180,7 @@ static int draw_text(lua_State *state)
     return 0;
 }
 
+// Путь относительно исполняемого файла (в Web — виртуальная файловая система).
 static char *resource_path(const char *relative)
 {
     const char *base = SDL_GetBasePath();
@@ -173,6 +191,7 @@ static char *resource_path(const char *relative)
     return path;
 }
 
+// Читаем исходник Lua, компилируем его в chunk, выполняем и вызываем init().
 static SDL_AppResult load_game(void)
 {
     char *path = resource_path("scripts/game.lua");
@@ -186,6 +205,7 @@ static SDL_AppResult load_game(void)
         return fail("SDL_LoadFile scripts/game.lua");
     }
 
+    // Режим t принимает текстовый код; pcall перехватывает ошибку исполнения.
     int status = luaL_loadbufferx(lua, source, size, "@scripts/game.lua", "t");
     SDL_free(source);
     if (status != LUA_OK || lua_pcall(lua, 0, 0, 0) != LUA_OK) {
@@ -198,6 +218,7 @@ static SDL_AppResult load_game(void)
     return SDL_APP_CONTINUE;
 }
 
+// Однократная инициализация SDL, Lua, окна, шрифта и API отрисовки.
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 {
     (void)appstate;
@@ -212,12 +233,14 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
         return fail("SDL_Init");
     }
 
+    // Создаём независимое состояние Lua с собственным стеком и сборщиком мусора.
     lua = luaL_newstate();
     if (!lua) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "luaL_newstate failed");
         return SDL_APP_FAILURE;
     }
     luaL_openlibs(lua);
+    // Регистрируем ввод до выполнения init(); графические функции нужны позже.
     lua_register(lua, "key_down", key_down);
     if (load_game() != SDL_APP_CONTINUE) {
         return SDL_APP_FAILURE;
@@ -234,6 +257,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
         SDL_LogWarn(SDL_LOG_CATEGORY_RENDER, "SDL_SetRenderVSync: %s", SDL_GetError());
     }
 #endif
+    // Ограничиваем минимальный размер и сохраняем соотношение сторон 16:9.
     if (!SDL_SetWindowMinimumSize(window, 960, 540)) {
         return fail("SDL_SetWindowMinimumSize");
     }
@@ -241,6 +265,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     if (!SDL_SetWindowAspectRatio(window, aspect, aspect)) {
         return fail("SDL_SetWindowAspectRatio");
     }
+    // Альфа-смешивание используется сглаженными линиями и свечением.
     if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)) {
         return fail("SDL_SetRenderDrawBlendMode");
     }
@@ -248,6 +273,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
                                            SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
         return fail("SDL_SetRenderLogicalPresentation");
     }
+    // Шрифт и текстовый движок создаются один раз и переиспользуются.
     if (!TTF_Init()) {
         return fail("TTF_Init");
     }
@@ -264,6 +290,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     if (!text_engine) {
         return fail("TTF_CreateRendererTextEngine");
     }
+    // Передаём Lua имена низкоуровневых функций, реализованных в C.
     lua_register(lua, "draw_text", draw_text);
     lua_register(lua, "draw_line", draw_line);
     lua_register(lua, "draw_triangle", draw_triangle);
@@ -271,6 +298,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     return SDL_APP_CONTINUE;
 }
 
+// SDL вызывает эту функцию для событий ОС: ввод, фокус, закрытие, F11.
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
     (void)appstate;
@@ -287,6 +315,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
         event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
         return SDL_APP_SUCCESS;
     }
+    // Сброс при потере фокуса предотвращает залипание клавиш.
     if (event->type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         SDL_zeroa(held);
         SDL_zeroa(pressed);
@@ -303,10 +332,12 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     return SDL_APP_CONTINUE;
 }
 
+// Один кадр: вычисляем число шагов, обновляем Lua, очищаем экран и рисуем.
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
     (void)appstate;
     Uint64 now = SDL_GetTicksNS();
+    // Реальное время преобразуется в фиксированные шаги по 1/60 секунды.
     unsigned steps = count_steps(&step_fraction, now - previous_tick);
     previous_tick = now;
     for (unsigned i = 0; i < steps; ++i) {
@@ -315,6 +346,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         if (lua_pcall(lua, 1, 0, 0) != LUA_OK) {
             return lua_failure("update");
         }
+        // Короткое нажатие должно использоваться только первым шагом.
         SDL_zeroa(pressed);
     }
 
@@ -324,6 +356,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     if (!SDL_RenderClear(renderer)) {
         return fail("SDL_RenderClear");
     }
+    // Отрисовка вызывается один раз за кадр после всех обновлений.
     lua_getglobal(lua, "draw");
     if (lua_pcall(lua, 0, 0, 0) != LUA_OK) {
         return lua_failure("draw");

@@ -1,8 +1,10 @@
+// Независимый тест расчёта фиксированного шага симуляции.
 #include "timestep.h"
 #include <stdio.h>
 
 int main(void)
 {
+    // Имитируем разные частоты отрисовки в течение одной секунды.
     const unsigned rates[] = {30, 60, 144};
     for (unsigned i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
         uint64_t fraction = 0, previous = 0;
@@ -12,6 +14,7 @@ int main(void)
             total += count_steps(&fraction, now - previous);
             previous = now;
         }
+        // При любой частоте ожидаем ровно 60 обновлений и нулевой остаток.
         if (total != 60 || fraction != 0) {
             fprintf(stderr, "%u FPS: expected 60 steps, got %u\n", rates[i], total);
             return 1;

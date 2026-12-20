@@ -1,7 +1,9 @@
+-- Проверка создания, движения и огня всех типов противников.
 dofile("scripts/game.lua")
 
 function key_down() return false end
 local dt = 1 / 60
+-- Независимые ожидаемые параметры для сравнения с реальной логикой.
 local expected = {
     heavy = {count = 3, hp = 5, width = 33, muzzle = 20, speed = 200},
     basic = {count = 5, hp = 2, width = 22, muzzle = 15, speed = 240},
@@ -9,6 +11,7 @@ local expected = {
 }
 
 init()
+-- Проверяем начальный состав и запрет стрельбы при нулевом HP.
 local counts = {}
 player.y = 900 -- Isolate enemy behavior from player collisions.
 for _, e in ipairs(enemies) do
@@ -19,6 +22,7 @@ end
 update(dt)
 assert(#enemy_shots == 0, "Destroyed enemies fired")
 
+-- По одному активируем врагов каждого типа и проверяем траектории снарядов.
 for kind, spec in pairs(expected) do
     assert(counts[kind] == spec.count, kind)
     local shooter
@@ -46,6 +50,7 @@ assert(#enemy_shots == 8)
 init()
 assert(#enemy_shots == 0)
 -- Check several complete turns without disabling any ships.
+-- Проверяем несколько циклов разворота без пересечения кораблей.
 local staggered = false
 for step = 1, 1200 do
     local before = {}
@@ -63,6 +68,7 @@ for step = 1, 1200 do
 end
 assert(staggered, "All ships reversed direction at once")
 init()
+-- Случайно меняем живых противников и проверяем ограничения поля и объектов.
 local seed = 1729
 math.randomseed(seed)
 for step = 1, 5000 do
