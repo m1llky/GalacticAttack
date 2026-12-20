@@ -1,0 +1,27 @@
+# Локальные инструкции и настройки
+/AGENTS.md
+/project.md
+/START.md
+/TZ.md
+/CMakeUserPresets.json
+/.vscode/
+/.idea/
+/.env
+
+# Каталоги сборки и кэш CMake
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+/CMakeFiles/
+/CMakeCache.txt
+
+# Скомпилированные файлы
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.wasm
+*.pdb
