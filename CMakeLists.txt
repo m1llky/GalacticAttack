@@ -2,9 +2,20 @@ cmake_minimum_required(VERSION 3.20)
 project(GalacticAttack LANGUAGES C)
 
 find_package(SDL3 3.2 CONFIG REQUIRED)
+find_package(Lua 5.4 EXACT REQUIRED)
 
 add_executable(GalacticAttack src/main.c)
-target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3)
+target_include_directories(GalacticAttack PRIVATE ${LUA_INCLUDE_DIR})
+target_link_libraries(GalacticAttack PRIVATE SDL3::SDL3 ${LUA_LIBRARIES})
+
+configure_file(scripts/game.lua scripts/game.lua COPYONLY)
+
+include(CTest)
+if(BUILD_TESTING AND NOT EMSCRIPTEN)
+    add_test(NAME lua_runtime COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:GalacticAttack>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/lua_runtime.cmake")
+endif()
 set_target_properties(GalacticAttack PROPERTIES
     C_STANDARD 17
     C_STANDARD_REQUIRED ON

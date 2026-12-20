@@ -1,0 +1,40 @@
+set(dir "${CMAKE_CURRENT_BINARY_DIR}/lua-test")
+file(MAKE_DIRECTORY "${dir}/scripts")
+file(COPY "${PROGRAM}" DESTINATION "${dir}")
+get_filename_component(name "${PROGRAM}" NAME)
+set(ENV{SDL_VIDEO_DRIVER} dummy)
+set(ENV{SDL_RENDER_DRIVER} software)
+
+# Run from outside the executable directory. Each case must fail predictably.
+function(check_failure script expected)
+    file(WRITE "${dir}/scripts/game.lua" "${script}")
+    execute_process(COMMAND "${dir}/${name}" TIMEOUT 5
+        RESULT_VARIABLE code ERROR_VARIABLE log)
+    if(NOT code STREQUAL "1" OR NOT log MATCHES "${expected}")
+        message(FATAL_ERROR "Expected ${expected}, got exit ${code}: ${log}")
+    endif()
+endfunction()
+
+check_failure("function init(" "scripts/game.lua:1:")
+check_failure("error('load failed')" "scripts/game.lua:1: load failed")
+check_failure("function init() error('init failed') end" "Lua init: .*init failed")
+check_failure("function init() end" "Lua update: .*nil")
+
+# Exercise the deployed script before forcing a controlled exit after two frames.
+file(READ "${CMAKE_CURRENT_BINARY_DIR}/scripts/game.lua" game)
+check_failure("${game}
+local start, step, render = init, update, draw
+local frames
+function init()
+    start()
+    frames = 0
+end
+function update(dt)
+    assert(type(dt) == 'number' and dt >= 0)
+    step(dt)
+    frames = frames + 1
+end
+function draw()
+    render()
+    if frames == 2 then error('two frames complete') end
+end" "Lua draw: .*two frames complete")
